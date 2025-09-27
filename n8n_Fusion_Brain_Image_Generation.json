@@ -1,0 +1,240 @@
+{
+  "name": "Fusion Brain",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -464,
+        -640
+      ],
+      "id": "c7b23b10-da68-4c9c-a275-92015f139688",
+      "name": "When chat message received",
+      "webhookId": "f5e58074-c526-4ff0-bcd8-ba7ddffd505b"
+    },
+    {
+      "parameters": {
+        "url": "https://api-key.fusionbrain.ai/key/api/v1/pipelines",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Key",
+              "value": "=Key {{ $json.API_KEY }}"
+            },
+            {
+              "name": "X-Secret",
+              "value": "=Secret {{ $json.SECRET_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -64,
+        -640
+      ],
+      "id": "6858721d-99e4-4e0e-8264-149103de6e26",
+      "name": "HTTP Request - pipeline_id"
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "result.files[0]",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1232,
+        -640
+      ],
+      "id": "fdc44a79-cae8-4aed-a0c1-3622728305f0",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "cmdline": "=https://api-key.fusionbrain.ai/key/api/v1/pipeline/run \\\n-X POST \\\n-H 'X-Key: Key {{ $('Secret & API keys').item.json.API_KEY }}' \\\n-H 'X-Secret: Secret {{ $('Secret & API keys').item.json.SECRET_KEY }}' \\\n-F 'pipeline_id={{ $json.id }}' \\\n-F 'params={\n  \"type\": \"GENERATE\",\n  \"numImages\": 1,\n  \"width\": 1024,\n  \"height\": 1024,\n  \"generateParams\": {\n    \"query\": \"{{ $('When chat message received').item.json.chatInput }}\"\n  }\n};type=application/json'"
+      },
+      "type": "@n-octo-n/n8n-nodes-curl.cURL",
+      "typeVersion": 1,
+      "position": [
+        208,
+        -640
+      ],
+      "id": "b0a36a8e-0e63-497b-9e02-78af8395c8d3",
+      "name": "cURL - request to generation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.data;\n\nconst parsed = JSON.parse(raw);\n\nreturn {\n  json: {\n    uuid: parsed.uuid,\n    status: parsed.status\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -640
+      ],
+      "id": "29a442d4-ba15-4195-b9fb-8c3256ff2747",
+      "name": "Code - get uuid from output"
+    },
+    {
+      "parameters": {
+        "url": "=https://api-key.fusionbrain.ai/key/api/v1/pipeline/status/{{$json[\"uuid\"]}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Key",
+              "value": "=Key {{ $('Secret & API keys').item.json.API_KEY }}"
+            },
+            {
+              "name": "X-Secret",
+              "value": "=Secret {{ $('Secret & API keys').item.json.SECRET_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        -640
+      ],
+      "id": "b8de248a-9582-44ea-99c9-8009b0e804d7",
+      "name": "HTTP Request - get image"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        -640
+      ],
+      "id": "dbb18d82-7361-441a-ac8e-3ce75a34562e",
+      "name": "Wait 30s",
+      "webhookId": "e42b3870-ec60-46b7-85ea-7ed5e1adda2b"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"API_KEY\": \"XXX\",\n  \"SECRET_KEY\": \"XXX\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -272,
+        -640
+      ],
+      "id": "388e7afc-3017-4fb6-8d3a-dc54ea123e62",
+      "name": "Secret & API keys"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Secret & API keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - pipeline_id": {
+      "main": [
+        [
+          {
+            "node": "cURL - request to generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cURL - request to generation": {
+      "main": [
+        [
+          {
+            "node": "Code - get uuid from output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - get uuid from output": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - get image": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - get image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Secret & API keys": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - pipeline_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c9a10890-d18f-468a-9098-009f31f2c2b3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8261f654b54a1eb6723e0508173179735ebfb18b5658363d501acf0360981970"
+  },
+  "id": "uuyFf5zAyqomY9FT",
+  "tags": []
+}
